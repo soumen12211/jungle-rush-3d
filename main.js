@@ -288,6 +288,7 @@ function loadCharacter() {
   const fallback = createFallbackCharacter();
   player.add(fallback);
   playerModel = fallback;
+  playerModel.userData.baseScaleY = playerModel.scale.y;
 
   loader.load(
     './assets/models/runner.glb',
@@ -316,6 +317,7 @@ function loadCharacter() {
 
       player.add(model);
       playerModel = model;
+      playerModel.userData.baseScaleY = model.scale.y;
 
       mixer = new THREE.AnimationMixer(model);
 
@@ -604,7 +606,9 @@ function updatePlayer(dt) {
 
   if (playerModel && playerModel !== player) {
     playerModel.rotation.x = sliding ? -0.55 : 0;
-    playerModel.scale.y = sliding ? 0.65 : 1;
+    playerModel.scale.y = sliding
+      ? playerModel.userData.baseScaleY * 0.65
+      : playerModel.userData.baseScaleY;
   }
 
   if (mixer) mixer.update(dt);
@@ -625,7 +629,7 @@ function updateObjects(dt) {
 
       if (sameLane) {
         const safeJump = jumping && player.position.y > 0.75;
-        const safeSlide = sliding && item.type === 'wall';
+        const safeSlide = sliding && item.type === 'barrier';
 
         if (!safeJump && !safeSlide) {
           endGame();
