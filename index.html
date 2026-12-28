@@ -3,13 +3,10 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport"
-    content="width=device-width, initial-scale=1.0,
-    maximum-scale=1.0, user-scalable=no">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 
-  <meta name="theme-color" content="#102319">
-  <meta name="description"
-    content="Jungle Rush 3D - An exciting 3D jungle endless runner game.">
+  <meta name="theme-color" content="#102b19">
+  <meta name="description" content="JUNGLE RUSH 3D - Ultimate Jungle Endless Runner">
 
   <title>JUNGLE RUSH 3D</title>
 
@@ -18,127 +15,107 @@
 
 <body>
 
-  <!-- 3D GAME -->
-  <main id="game-root"></main>
+  <!-- Loading Screen -->
+  <div id="loading" class="loading-screen">
+    <div class="loading-content">
+      <div class="loading-logo">🌴</div>
+      <h1>JUNGLE RUSH 3D</h1>
+      <p>Loading Jungle Adventure...</p>
 
-  <!-- LOADING -->
-  <section id="loading">
-    <div id="progress-bar"></div>
-  </section>
+      <div class="progress-container">
+        <div id="progress-bar" class="progress-bar"></div>
+      </div>
+    </div>
+  </div>
 
-  <!-- GAME HUD -->
-  <section id="hud" class="hidden">
+  <!-- Game HUD -->
+  <div id="hud" class="hud">
 
     <div class="hud-top">
 
-      <div class="hud-card">
-        <small>DISTANCE</small>
-        <strong id="distance">0 m</strong>
+      <div class="hud-box">
+        <span class="hud-label">DISTANCE</span>
+        <strong id="distance">0</strong>
+        <small>METERS</small>
       </div>
 
-      <div class="hud-card">
-        <small>COINS</small>
-        <strong id="coin-count">0</strong>
+      <div class="hud-box coin-box">
+        <span class="hud-label">COINS</span>
+        <strong id="coins">0</strong>
+        <small>🪙</small>
       </div>
 
-      <button id="pause-button"
-        aria-label="Pause game">Ⅱ</button>
-
-    </div>
-
-    <!-- TOUCH CONTROLS -->
-    <div class="hud-bottom">
-
-      <div class="controls">
-
-        <div class="control-group">
-          <button class="control-button"
-            data-action="left"
-            aria-label="Move left">◀</button>
-
-          <button class="control-button"
-            data-action="right"
-            aria-label="Move right">▶</button>
-        </div>
-
-        <div class="control-group">
-          <button class="control-button jump"
-            data-action="jump"
-            aria-label="Jump">⬆</button>
-
-          <button class="control-button slide"
-            data-action="slide"
-            aria-label="Slide">⬇</button>
-        </div>
-
+      <div class="hud-box">
+        <span class="hud-label">SPEED</span>
+        <strong id="speed">19</strong>
+        <small>KM/H</small>
       </div>
 
     </div>
 
-  </section>
+    <div class="score-container">
+      <span>SCORE</span>
+      <strong id="score">0</strong>
+    </div>
 
-  <!-- MAIN MENU -->
-  <section id="menu" class="hidden">
+    <div class="control-hint">
+      SWIPE TO MOVE • UP TO JUMP • DOWN TO SLIDE
+    </div>
 
-    <div class="panel">
+  </div>
 
-      <h1>JUNGLE RUSH</h1>
-      <h2>3D ADVENTURE</h2>
+  <!-- Main Menu -->
+  <div id="menu" class="menu-screen">
 
-      <p id="menu-subtitle">
-        Run wild. Survive the jungle.
-      </p>
+    <div class="menu-panel">
 
-      <button id="play-button" class="primary">
-        START RUN
+      <div class="menu-icon">🌴</div>
+
+      <h1>JUNGLE RUSH 3D</h1>
+
+      <p class="subtitle">THE ULTIMATE JUNGLE RUNNER</p>
+
+      <div class="menu-divider"></div>
+
+      <div class="menu-info">
+        <div>
+          <span>🏃</span>
+          <p>ENDLESS RUN</p>
+        </div>
+
+        <div>
+          <span>🪙</span>
+          <p>COLLECT COINS</p>
+        </div>
+
+        <div>
+          <span>🌿</span>
+          <p>JUNGLE WORLD</p>
+        </div>
+      </div>
+
+      <button id="start-button" class="start-button">
+        START RUNNING
       </button>
 
-      <div class="stats">
-
-        <div>
-          <small>BEST DISTANCE</small>
-          <strong id="best-score">0 m</strong>
-        </div>
-
-        <div>
-          <small>YOUR COINS</small>
-          <strong id="menu-coins">0</strong>
-        </div>
-
-      </div>
-
-      <p class="hint">
+      <p class="menu-footer">
         SWIPE LEFT / RIGHT TO MOVE<br>
-        SWIPE UP TO JUMP<br>
-        SWIPE DOWN TO SLIDE
+        SWIPE UP TO JUMP • DOWN TO SLIDE
       </p>
 
     </div>
 
-  </section>
+  </div>
 
-  <!-- ERROR -->
-  <section id="error" class="hidden">
-
-    <div class="panel">
-      <h2>GAME ERROR</h2>
-
-      <p id="error-text">
-        Something went wrong.
-      </p>
-
-      <button class="primary"
-        onclick="location.reload()">
-        RELOAD GAME
-      </button>
+  <!-- Error Screen -->
+  <div id="error" class="error-screen">
+    <div class="error-panel">
+      <h2>Something went wrong</h2>
+      <p id="error-text">Please reload the game.</p>
     </div>
+  </div>
 
-  </section>
-
-  <!-- NOTIFICATIONS -->
-  <div id="toast"></div>
-
-  <!-- GAME SCRIPT -->
+  <!-- Three.js Game -->
   <script type="module" src="./main.js"></script>
 
 </body>
