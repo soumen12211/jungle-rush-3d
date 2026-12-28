@@ -60,7 +60,217 @@ const powerups = [];
 
 const MAT = {};
 
-/* MATERIALS */
+/* =====================================
+   SOUND SYSTEM - WEB AUDIO
+===================================== */
+
+let audioContext = null;
+let soundEnabled = true;
+let ambienceNodes = [];
+let ambienceTimer = null;
+
+function initAudio() {
+  const AudioContextClass =
+    window.AudioContext || window.webkitAudioContext;
+
+  if (!AudioContextClass) return false;
+
+  if (!audioContext) {
+    audioContext = new AudioContextClass();
+  }
+
+  if (audioContext.state === 'suspended') {
+    audioContext.resume().catch(() => {});
+  }
+
+  return true;
+}
+
+function playTone(
+  frequency,
+  duration = 0.15,
+  type = 'sine',
+  volume = 0.12,
+  endFrequency = null
+) {
+  if (!soundEnabled || !audioContext) return;
+
+  const now = audioContext.currentTime;
+
+  const oscillator = audioContext.createOscillator();
+  const gain = audioContext.createGain();
+
+  oscillator.type = type;
+  oscillator.frequency.setValueAtTime(frequency, now);
+
+  if (endFrequency) {
+    oscillator.frequency.exponentialRampToValueAtTime(
+      Math.max(1, endFrequency),
+      now + duration
+    );
+  }
+
+  gain.gain.setValueAtTime(volume, now);
+  gain.gain.exponentialRampToValueAtTime(
+    0.001,
+    now + duration
+  );
+
+  oscillator.connect(gain);
+  gain.connect(audioContext.destination);
+
+  oscillator.start(now);
+  oscillator.stop(now + duration);
+}
+
+function playSound(name) {
+  if (!soundEnabled || !audioContext) return;
+
+  switch (name) {
+    case 'coin':
+      playTone(650, 0.12, 'sine', 0.12, 1100);
+      setTimeout(() => {
+        playTone(1100, 0.13, 'sine', 0.09, 1450);
+      }, 65);
+      break;
+
+    case 'jump':
+      playTone(180, 0.22, 'sawtooth', 0.055, 520);
+      break;
+
+    case 'slide':
+      playTone(420, 0.24, 'triangle', 0.06, 100);
+      break;
+
+    case 'crash':
+      playTone(100, 0.45, 'sawtooth', 0.16, 35);
+      playTone(65, 0.35, 'square', 0.07, 30);
+      break;
+
+    case 'powerup':
+      playTone(350, 0.18, 'sine', 0.1, 750);
+      setTimeout(() => {
+        playTone(750, 0.2, 'sine', 0.1, 1100);
+      }, 100);
+      break;
+  }
+}
+
+function startJungleAmbience() {
+  if (!soundEnabled || !initAudio()) return;
+  if (ambienceTimer) return;
+
+  const now = audioContext.currentTime;
+
+  // Soft jungle-style ambient drone
+  const drone = audioContext.createOscillator();
+  const droneGain = audioContext.createGain();
+  const lowpass = audioContext.createBiquadFilter();
+
+  drone.type = 'sine';
+  drone.frequency.value = 58;
+
+  lowpass.type = 'lowpass';
+  lowpass.frequency.value = 180;
+
+  droneGain.gain.value = 0.025;
+
+  drone.connect(lowpass);
+  lowpass.connect(droneGain);
+  droneGain.connect(audioContext.destination);
+
+  drone.start(now);
+  ambienceNodes.push(drone);
+
+  // Gentle second ambient tone
+  const tone = audioContext.createOscillator();
+  const toneGain = audioContext.createGain();
+
+  tone.type = 'triangle';
+  tone.frequency.value = 110;
+  toneGain.gain.value = 0.012;
+
+  tone.connect(toneGain);
+  toneGain.connect(audioContext.destination);
+
+  tone.start(now);
+  ambienceNodes.push(tone);
+
+  // Original soft melodic notes
+  const notes = [196, 220, 261.63, 220, 174.61, 196];
+  let noteIndex = 0;
+
+  ambienceTimer = setInterval(() => {
+    if (!soundEnabled || !audioContext) return;
+
+    playTone(
+      notes[noteIndex % notes.length],
+      0.7,
+      'sine',
+      0.025
+    );
+
+    noteIndex++;
+  }, 1250);
+}
+
+function stopJungleAmbience() {
+  if (ambienceTimer) {
+    clearInterval(ambienceTimer);
+    ambienceTimer = null;
+  }
+
+  ambienceNodes.forEach(node => {
+    try {
+      node.stop();
+    } catch (error) {}
+  });
+
+  ambienceNodes = [];
+}
+
+function createSoundButton() {
+  const button = document.createElement('button');
+
+  button.id = 'sound-toggle';
+  button.textContent = '🔊 SOUND ON';
+
+  Object.assign(button.style, {
+    position: 'fixed',
+    top: '14px',
+    right: '14px',
+    zIndex: '10000',
+    padding: '10px 15px',
+    border: '2px solid rgba(255,255,255,0.6)',
+    borderRadius: '25px',
+    background: 'rgba(10,35,20,0.85)',
+    color: '#fff',
+    fontSize: '12px',
+    fontWeight: 'bold',
+    letterSpacing: '0.5px',
+    cursor: 'pointer',
+    touchAction: 'manipulation'
+  });
+
+  button.addEventListener('click', () => {
+    soundEnabled = !soundEnabled;
+
+    if (soundEnabled) {
+      initAudio();
+      startJungleAmbience();
+      button.textContent = '🔊 SOUND ON';
+    } else {
+      stopJungleAmbience();
+      button.textContent = '🔇 SOUND OFF';
+    }
+  });
+
+  document.body.appendChild(button);
+}
+
+/* =====================================
+   MATERIALS
+===================================== */
 
 function material(color, roughness = 0.8, metalness = 0) {
   return new THREE.MeshStandardMaterial({
@@ -94,7 +304,9 @@ function mesh(geometry, mat, parent, x, y, z) {
   return object;
 }
 
-/* JUNGLE WORLD */
+/* =====================================
+   JUNGLE WORLD
+===================================== */
 
 function createTree(x, z, scale = 1) {
   const group = new THREE.Group();
@@ -197,7 +409,9 @@ function createWorld() {
   }
 }
 
-/* FALLBACK CHARACTER */
+/* =====================================
+   FALLBACK CHARACTER
+===================================== */
 
 function createFallbackCharacter() {
   playerModel = new THREE.Group();
@@ -269,7 +483,9 @@ function createFallbackCharacter() {
   baseScale.copy(playerModel.scale);
 }
 
-/* CHARACTER ANIMATIONS */
+/* =====================================
+   CHARACTER ANIMATIONS
+===================================== */
 
 function findClip(clips, names) {
   return clips.find(clip => {
@@ -411,7 +627,9 @@ async function loadCharacter() {
   }
 }
 
-/* OBSTACLES */
+/* =====================================
+   OBSTACLES
+===================================== */
 
 function createObstacle(type, laneIndex) {
   const group = new THREE.Group();
@@ -509,9 +727,15 @@ function removeObject(object) {
   object.traverse?.(child => {
     child.geometry?.dispose();
   });
+
+  if (object.geometry) {
+    object.geometry.dispose();
+  }
 }
 
-/* CONTROLS */
+/* =====================================
+   PLAYER CONTROLS
+===================================== */
 
 function moveLeft() {
   if (!running || gameOver) return;
@@ -533,6 +757,7 @@ function jump() {
   jumping = true;
   velocityY = 11.5;
 
+  playSound('jump');
   updateCharacterAnimation();
 }
 
@@ -542,8 +767,271 @@ function slide() {
   sliding = true;
   slideTimer = 0.85;
 
-  if (!actions.slide) {
+  playSound('slide');
+
+  if (!actions.slide && playerModel) {
     playerModel.scale.y = baseScale.y * 0.58;
+  }
+
+  updateCharacterAnimation();
+}
+
+function updatePlayer(dt) {
+  player.position.x +=
+    (targetX - player.position.x) *
+    Math.min(1, dt * 12);
+
+  if (jumping) {
+    player.position.y += velocityY * dt;
+    velocityY -= 29 * dt;
+
+    if (player.position.y <= 0) {
+      player.position.y = 0;
+      velocityY = 0;
+      jumping = false;
+
+      updateCharacterAnimation();
+    }
+  }
+
+  if (sliding) {
+    slideTimer -= dt;
+
+    if (slideTimer <= 0) {
+      sliding = false;
+      playerModel.scale.copy(baseScale);
+
+      updateCharacterAnimation();
+    }
+  }
+
+  if (
+    playerModel.userData.isFallback &&
+    playerModel.userData.legs &&
+    !jumping &&
+    !sliding &&
+    running
+  ) {
+    const t = clock.elapsedTime * 13;
+
+    playerModel.userData.legs[0].rotation.x =
+      Math.sin(t) * 0.85;
+
+    playerModel.userData.legs[1].rotation.x =
+      Math.sin(t + Math.PI) * 0.85;
+
+    playerModel.userData.arms[0].rotation.x =
+      Math.sin(t + Math.PI) * 0.7;
+
+    playerModel.userData.arms[1].rotation.x =
+      Math.sin(t) * 0.7;
+  }
+
+  camera.position.x +=
+    (player.position.x * 0.25 - camera.position.x) *
+    Math.min(1, dt * 4);
+}
+
+/* =====================================
+   WORLD UPDATE
+===================================== */
+
+function updateScenery(movement) {
+  for (const item of scenery) {
+    item.position.z += movement;
+
+    if (item.position.z > 35) {
+      item.position.z -= CONFIG.sceneryRecycle;
+    }
+  }
+}
+
+function updateObstacles(movement, dt) {
+  for (let i = obstacles.length - 1; i >= 0; i--) {
+    const item = obstacles[i];
+
+    item.mesh.position.z += movement;
+
+    const close =
+      Math.abs(item.mesh.position.z - CONFIG.playerZ) < 1.15 &&
+      Math.abs(item.mesh.position.x - player.position.x) < 1.15;
+
+    if (close) {
+      const safeJump = jumping && item.type !== 'wall';
+      const safeSlide = sliding && item.type === 'wall';
+
+      if (!safeJump && !safeSlide) {
+        if (shield > 0) {
+          shield = 0;
+          removeObject(item.mesh);
+          obstacles.splice(i, 1);
+          continue;
+        }
+
+        playSound('crash');
+        endGame();
+        return;
+      }
+    }
+
+    if (item.mesh.position.z > 20) {
+      removeObject(item.mesh);
+      obstacles.splice(i, 1);
+    }
+  }
+
+  for (let i = coinObjects.length - 1; i >= 0; i--) {
+    const coin = coinObjects[i];
+
+    coin.position.z += movement;
+    coin.rotation.z += 5 * dt;
+
+    if (
+      Math.abs(coin.position.z - CONFIG.playerZ) < 1.2 &&
+      Math.abs(coin.position.x - player.position.x) < 1.2
+    ) {
+      coins++;
+      score += 10;
+
+      playSound('coin');
+
+      removeObject(coin);
+      coinObjects.splice(i, 1);
+      continue;
+    }
+
+    if (coin.position.z > 20) {
+      removeObject(coin);
+      coinObjects.splice(i, 1);
+    }
+  }
+
+  for (let i = powerups.length - 1; i >= 0; i--) {
+    const item = powerups[i];
+
+    item.position.z += movement;
+    item.rotation.y += 3 * dt;
+
+    if (
+      Math.abs(item.position.z - CONFIG.playerZ) < 1.2 &&
+      Math.abs(item.position.x - player.position.x) < 1.2
+    ) {
+      shield = 8;
+
+      playSound('powerup');
+
+      removeObject(item);
+      powerups.splice(i, 1);
+      continue;
+    }
+
+    if (item.position.z > 20) {
+      removeObject(item);
+      powerups.splice(i, 1);
+    }
+  }
+}
+
+/* =====================================
+   HUD
+===================================== */
+
+function updateHUD() {
+  if (ui.distance) {
+    ui.distance.textContent = Math.floor(distance);
+  }
+
+  if (ui.coins) {
+    ui.coins.textContent = coins;
+  }
+
+  if (ui.speed) {
+    ui.speed.textContent = Math.floor(speed);
+  }
+
+  if (ui.score) {
+    ui.score.textContent = Math.floor(score);
+  }
+}
+
+/* =====================================
+   GAME STATE
+===================================== */
+
+function endGame() {
+  running = false;
+  gameOver = true;
+
+  updateCharacterAnimation();
+
+  if (ui.menu) {
+    ui.menu.style.display = 'flex';
+
+    const title = ui.menu.querySelector('h1');
+
+    if (title) {
+      title.textContent = 'GAME OVER';
+    }
+  }
+
+  if (ui.start) {
+    ui.start.textContent = 'PLAY AGAIN';
+  }
+
+  if (ui.hud) {
+    ui.hud.style.display = 'none';
+  }
+}
+
+function resetGame() {
+  initAudio();
+
+  if (soundEnabled) {
+    startJungleAmbience();
+  }
+
+  for (const item of obstacles) {
+    removeObject(item.mesh);
+  }
+
+  for (const item of coinObjects) {
+    removeObject(item);
+  }
+
+  for (const item of powerups) {
+    removeObject(item);
+  }
+
+  obstacles.length = 0;
+  coinObjects.length = 0;
+  powerups.length = 0;
+
+  lane = 1;
+  targetX = 0;
+
+  player.position.set(0, 0, CONFIG.playerZ);
+
+  playerModel.scale.copy(baseScale);
+
+  speed = CONFIG.baseSpeed;
+  distance = 0;
+  coins = 0;
+  score = 0;
+  shield = 0;
+  spawnTimer = 0;
+
+  jumping = false;
+  sliding = false;
+  velocityY = 0;
+  slideTimer = 0;
+
+  gameOver = false;
+  running = true;
+
+  if (ui.menu) {
+    ui.menu.style.display = 'none';
+
+    const title = ui.men0.58;
   }
 
   updateCharacterAnimation();
