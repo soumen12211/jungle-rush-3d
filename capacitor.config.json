@@ -1,6 +1,10 @@
 
 {
-  "appId": "com.junglerush3d.game",
-  "appName": "Jungle Rush 3D",
-  "webDir": "dist"
+  "appId": "com.junglerush.game",
+  "appName": "JUNGLE RUSH 3D",
+  "webDir": "dist",
+  "bundledWebRuntime": false,
+  "android": {
+    "backgroundColor": "#07150e"
+  }
 }
