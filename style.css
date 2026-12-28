@@ -2,10 +2,11 @@
 @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;500;600;700;800;900&family=Rajdhani:wght@400;500;600;700&display=swap');
 
 :root {
-  --green: #72ff70;
-  --dark: #07150e;
-  --glass: rgba(5, 20, 12, 0.78);
-  --gold: #ffc928;
+  --green: #8cff62;
+  --green-dark: #18a94b;
+  --gold: #ffd447;
+  --glass: rgba(5, 22, 13, 0.82);
+  --border: rgba(145, 255, 119, 0.38);
 }
 
 * {
@@ -49,7 +50,7 @@ canvas {
   align-items: center;
   justify-content: center;
   background:
-    radial-gradient(circle at center, #24532b, #07150e 75%);
+    radial-gradient(circle at 50% 40%, #28683a, #07150e 75%);
 }
 
 .loading-content {
@@ -115,13 +116,15 @@ canvas {
 
 .hud-box {
   min-width: 90px;
-  padding: 9px 12px;
+  padding: 10px 13px;
   text-align: center;
-  border: 1px solid rgba(135, 255, 135, 0.35);
-  border-radius: 12px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
   background: var(--glass);
-  backdrop-filter: blur(12px);
-  box-shadow: 0 5px 20px #0005;
+  backdrop-filter: blur(14px);
+  box-shadow:
+    0 5px 20px #0006,
+    inset 0 0 15px #72ff7010;
 }
 
 .hud-label {
@@ -137,6 +140,7 @@ canvas {
   font-family: Orbitron, sans-serif;
   font-size: 19px;
   color: white;
+  text-shadow: 0 0 10px #ffffff30;
 }
 
 .hud-box small {
@@ -146,6 +150,7 @@ canvas {
 
 .coin-box strong {
   color: var(--gold);
+  text-shadow: 0 0 12px #ffc92870;
 }
 
 .score-container {
@@ -155,10 +160,11 @@ canvas {
   display: flex;
   flex-direction: column;
   align-items: flex-end;
-  padding: 8px 13px;
+  padding: 10px 15px;
   background: var(--glass);
-  border-radius: 10px;
+  border-radius: 12px;
   border: 1px solid #ffffff25;
+  backdrop-filter: blur(12px);
 }
 
 .score-container span {
@@ -196,6 +202,11 @@ canvas {
   justify-content: center;
   padding: 20px;
   background:
+    radial-gradient(
+      ellipse at 50% 30%,
+      rgba(26, 99, 42, 0.18),
+      transparent 65%
+    ),
     linear-gradient(
       180deg,
       rgba(3, 15, 8, 0.45),
@@ -206,21 +217,24 @@ canvas {
 .menu-panel {
   width: 100%;
   max-width: 420px;
-  padding: 30px 22px;
+  padding: 32px 22px;
   text-align: center;
-  border-radius: 24px;
-  border: 1px solid rgba(135, 255, 135, 0.35);
-  background: rgba(5, 24, 12, 0.88);
-  backdrop-filter: blur(18px);
+  border-radius: 26px;
+  border: 1px solid var(--border);
+  background: rgba(5, 24, 12, 0.91);
+  backdrop-filter: blur(20px);
   box-shadow:
-    0 20px 70px #0009,
-    inset 0 0 30px #45ff3910;
+    0 20px 70px #000a,
+    inset 0 0 30px #45ff3910,
+    0 0 30px #35ff2510;
+  animation: panelIn 0.65s ease-out;
 }
 
 .menu-icon {
   font-size: 65px;
   margin-bottom: 12px;
   animation: float 3s infinite ease-in-out;
+  filter: drop-shadow(0 8px 15px #0008);
 }
 
 .menu-panel h1 {
@@ -251,6 +265,7 @@ canvas {
     #72ff70,
     transparent
   );
+  box-shadow: 0 0 10px #72ff70;
 }
 
 .menu-info {
@@ -279,8 +294,8 @@ canvas {
   width: 100%;
   min-height: 58px;
   border: none;
-  border-radius: 13px;
-  background: linear-gradient(135deg, #a0ff5a, #27c451);
+  border-radius: 14px;
+  background: linear-gradient(135deg, #aaff70, #27c451);
   color: #08210e;
   font-family: Orbitron, sans-serif;
   font-size: 15px;
@@ -290,12 +305,13 @@ canvas {
     0 7px 0 #126c2d,
     0 12px 25px #20ff5940;
   cursor: pointer;
-  transition: transform 0.15s;
+  transition: transform 0.15s, filter 0.15s;
 }
 
 .start-button:active {
   transform: translateY(5px);
   box-shadow: 0 2px 0 #126c2d;
+  filter: brightness(0.92);
 }
 
 .menu-footer {
@@ -304,6 +320,19 @@ canvas {
   font-size: 10px;
   line-height: 2;
   letter-spacing: 1px;
+}
+
+/* SOUND BUTTON */
+
+#sound-toggle {
+  font-family: Orbitron, sans-serif !important;
+  backdrop-filter: blur(12px);
+  box-shadow: 0 4px 18px #0007;
+  transition: transform 0.2s, background 0.2s;
+}
+
+#sound-toggle:active {
+  transform: scale(0.94);
 }
 
 /* ERROR */
@@ -366,6 +395,17 @@ canvas {
   }
 }
 
+@keyframes panelIn {
+  from {
+    opacity: 0;
+    transform: translateY(25px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
 /* MOBILE */
 
 @media (max-width: 480px) {
@@ -376,7 +416,11 @@ canvas {
   }
 
   .hud-box strong {
-    font-size: 16px;
+    font-size: 15px;
+  }
+
+  .hud-label {
+    font-size: 9px;
   }
 
   .menu-panel {
@@ -386,7 +430,14 @@ canvas {
   .menu-info p {
     font-size: 9px;
   }
+
+  .score-container {
+    top: 90px;
+    right: 10px;
+  }
 }
+
+/* LANDSCAPE */
 
 @media (orientation: landscape) and (max-height: 500px) {
   .menu-panel {
