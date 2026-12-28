@@ -27,10 +27,10 @@ const CONFIG = {
 let scene, camera, renderer, clock;
 let player, playerModel;
 
-let characterMixer = null;
-let characterActions = {};
-let activeCharacterAction = null;
-let characterBaseScale = new THREE.Vector3(1, 1, 1);
+let mixer = null;
+let actions = {};
+let activeAction = null;
+let baseScale = new THREE.Vector3(1, 1, 1);
 let characterLoaded = false;
 
 let running = false;
@@ -57,9 +57,10 @@ const scenery = [];
 const obstacles = [];
 const coinObjects = [];
 const powerups = [];
-const mixers = [];
 
 const MAT = {};
+
+/* MATERIALS */
 
 function material(color, roughness = 0.8, metalness = 0) {
   return new THREE.MeshStandardMaterial({
@@ -90,9 +91,10 @@ function mesh(geometry, mat, parent, x, y, z) {
   object.receiveShadow = true;
 
   parent.add(object);
-
   return object;
 }
+
+/* JUNGLE WORLD */
 
 function createTree(x, z, scale = 1) {
   const group = new THREE.Group();
@@ -100,7 +102,8 @@ function createTree(x, z, scale = 1) {
   mesh(
     new THREE.CylinderGeometry(0.25, 0.42, 4.2, 8),
     MAT.trunk,
-    group, 0, 2.1, 0
+    group,
+    0, 2.1, 0
   );
 
   for (let i = 0; i < 3; i++) {
@@ -148,7 +151,8 @@ function createWorld() {
   const ground = mesh(
     new THREE.PlaneGeometry(260, 2000),
     MAT.ground,
-    scene, 0, -0.35, -900
+    scene,
+    0, -0.35, -900
   );
 
   ground.rotation.x = -Math.PI / 2;
@@ -156,7 +160,8 @@ function createWorld() {
   const road = mesh(
     new THREE.PlaneGeometry(9.5, 2000),
     MAT.road,
-    scene, 0, -0.17, -900
+    scene,
+    0, -0.17, -900
   );
 
   road.rotation.x = -Math.PI / 2;
@@ -165,7 +170,8 @@ function createWorld() {
     const line = mesh(
       new THREE.PlaneGeometry(0.045, 2000),
       MAT.white,
-      scene, x, -0.14, -900
+      scene,
+      x, -0.14, -900
     );
 
     line.rotation.x = -Math.PI / 2;
@@ -197,6 +203,8 @@ function createFallbackCharacter() {
   playerModel = new THREE.Group();
 
   playerModel.userData.isFallback = true;
+  playerModel.userData.legs = [];
+  playerModel.userData.arms = [];
 
   const shirt = material(0x176bd1);
   const skin = material(0xd89b70);
@@ -223,9 +231,6 @@ function createFallbackCharacter() {
     playerModel,
     0, 2.4, -0.04
   );
-
-  playerModel.userData.legs = [];
-  playerModel.userData.arms = [];
 
   for (const side of [-1, 1]) {
     const leg = mesh(
@@ -261,70 +266,57 @@ function createFallbackCharacter() {
   }
 
   player.add(playerModel);
-
-  characterBaseScale.copy(playerModel.scale);
+  baseScale.copy(playerModel.scale);
 }
 
-/* CHARACTER ANIMATION SYSTEM */
+/* CHARACTER ANIMATIONS */
 
-function findAnimation(clips, keywords) {
+function findClip(clips, names) {
   return clips.find(clip => {
-    const name = clip.name.toLowerCase();
+    const clipName = clip.name.toLowerCase();
 
-    return keywords.some(keyword =>
-      name.includes(keyword)
+    return names.some(name =>
+      clipName.includes(name)
     );
   });
 }
 
-function playCharacterAnimation(type, fade = 0.18) {
-  if (!characterMixer || !characterLoaded) return;
+function playAnimation(type) {
+  if (!mixer || !characterLoaded) return;
 
-  let nextAction = characterActions[type];
+  let next = actions[type];
 
-  if (!nextAction && type === 'slide') {
-    nextAction = characterActions.run;
+  if (!next) {
+    next = actions.run || actions.idle;
   }
 
-  if (!nextAction && type === 'jump') {
-    nextAction = characterActions.run;
+  if (!next || next === activeAction) return;
+
+  next.reset();
+  next.enabled = true;
+  next.setEffectiveWeight(1);
+  next.setEffectiveTimeScale(1);
+  next.fadeIn(0.18);
+  next.play();
+
+  if (activeAction) {
+    activeAction.fadeOut(0.18);
   }
 
-  if (!nextAction && type === 'idle') {
-    nextAction = characterActions.run;
-  }
-
-  if (!nextAction || nextAction === activeCharacterAction) {
-    return;
-  }
-
-  nextAction.reset();
-  nextAction.enabled = true;
-  nextAction.setEffectiveWeight(1);
-  nextAction.setEffectiveTimeScale(1);
-
-  nextAction.fadeIn(fade);
-
-  if (activeCharacterAction) {
-    activeCharacterAction.fadeOut(fade);
-  }
-
-  nextAction.play();
-
-  activeCharacterAction = nextAction;
+  activeAction = next;
 }
 
 function updateCharacterAnimation() {
   if (!characterLoaded) return;
 
   if (jumping) {
-    playCharacterAnimation('jump');
+    playAnimation('jump');
   } else if (sliding) {
-    playCharacterAnimation('slide');
+    playAnimation('slide');
   } else if (running && !gameOver) {
-    playCharacterAnimation('run');
+    playAnimation('run');
   } else {
-    playCharacterAnimation('idle');
+    playAnimation('idle');
   }
 }
 
@@ -347,10 +339,6 @@ async function loadCharacter() {
       if (child.isMesh) {
         child.castShadow = true;
         child.receiveShadow = true;
-
-        if (child.material) {
-          child.material.needsUpdate = true;
-        }
       }
     });
 
@@ -359,77 +347,66 @@ async function loadCharacter() {
     playerModel = newModel;
     player.add(playerModel);
 
-    characterBaseScale.copy(playerModel.scale);
+    baseScale.copy(playerModel.scale);
 
-    characterActions = {};
-    characterMixer = null;
-    activeCharacterAction = null;
+    actions = {};
+    mixer = null;
+    activeAction = null;
 
-    if (gltf.animations && gltf.animations.length > 0) {
-      characterMixer = new THREE.AnimationMixer(playerModel);
-
-      mixers.push(characterMixer);
+    if (gltf.animations.length > 0) {
+      mixer = new THREE.AnimationMixer(playerModel);
 
       const clips = gltf.animations;
 
-      const runClip = findAnimation(clips, [
+      const runClip = findClip(clips, [
         'run',
         'running',
         'jog'
       ]);
 
-      const jumpClip = findAnimation(clips, [
+      const jumpClip = findClip(clips, [
         'jump'
       ]);
 
-      const idleClip = findAnimation(clips, [
+      const idleClip = findClip(clips, [
         'idle',
         'stand'
       ]);
 
-      const slideClip = findAnimation(clips, [
+      const slideClip = findClip(clips, [
         'slide',
         'crouch'
       ]);
 
       if (runClip) {
-        characterActions.run =
-          characterMixer.clipAction(runClip);
+        actions.run = mixer.clipAction(runClip);
       }
 
       if (jumpClip) {
-        characterActions.jump =
-          characterMixer.clipAction(jumpClip);
+        actions.jump = mixer.clipAction(jumpClip);
       }
 
       if (idleClip) {
-        characterActions.idle =
-          characterMixer.clipAction(idleClip);
+        actions.idle = mixer.clipAction(idleClip);
       }
 
       if (slideClip) {
-        characterActions.slide =
-          characterMixer.clipAction(slideClip);
+        actions.slide = mixer.clipAction(slideClip);
       }
 
       console.log(
-        'Character animations:',
+        'Available animations:',
         clips.map(clip => clip.name)
       );
     }
 
     characterLoaded = true;
-
     updateCharacterAnimation();
 
-    console.log('3D character loaded successfully');
+    console.log('3D character loaded');
 
   } catch (error) {
-    console.error(
-      'Character loading failed:',
-      error
-    );
-
+    console.error('GLB loading error:', error);
     characterLoaded = false;
   }
 }
@@ -446,7 +423,6 @@ function createObstacle(type, laneIndex) {
       group,
       0, 0.8, 0
     );
-
   } else if (type === 'barrier') {
     mesh(
       new THREE.BoxGeometry(1.9, 1.1, 0.55),
@@ -454,7 +430,6 @@ function createObstacle(type, laneIndex) {
       group,
       0, 0.55, 0
     );
-
   } else {
     mesh(
       new THREE.BoxGeometry(1.9, 2.5, 0.5),
@@ -489,7 +464,6 @@ function createCoin(laneIndex, z) {
   );
 
   coin.rotation.y = Math.PI / 2;
-
   coinObjects.push(coin);
 }
 
@@ -512,13 +486,10 @@ function spawnObjects() {
 
   if (random < 0.38) {
     createObstacle('rock', selectedLane);
-
   } else if (random < 0.7) {
     createObstacle('barrier', selectedLane);
-
   } else if (random < 0.9) {
     createObstacle('wall', selectedLane);
-
   } else {
     createPowerup(selectedLane);
   }
@@ -527,7 +498,524 @@ function spawnObjects() {
     const coinLane = Math.floor(Math.random() * 3);
 
     for (let i = 0; i < 5; i++) {
-      createCoin(
+      createCoin(coinLane, -105 - i * 2.5);
+    }
+  }
+}
+
+function removeObject(object) {
+  scene.remove(object);
+
+  object.traverse?.(child => {
+    child.geometry?.dispose();
+  });
+}
+
+/* CONTROLS */
+
+function moveLeft() {
+  if (!running || gameOver) return;
+
+  lane = Math.max(0, lane - 1);
+  targetX = CONFIG.lanes[lane];
+}
+
+function moveRight() {
+  if (!running || gameOver) return;
+
+  lane = Math.min(2, lane + 1);
+  targetX = CONFIG.lanes[lane];
+}
+
+function jump() {
+  if (!running || gameOver || jumping || sliding) return;
+
+  jumping = true;
+  velocityY = 11.5;
+
+  updateCharacterAnimation();
+}
+
+function slide() {
+  if (!running || gameOver || jumping || sliding) return;
+
+  sliding = true;
+  slideTimer = 0.85;
+
+  if (!actions.slide) {
+    playerModel.scale.y = baseScale.y * 0.58;
+  }
+
+  updateCharacterAnimation();
+}
+
+function updatePlayer(dt) {
+  player.position.x +=
+    (targetX - player.position.x) *
+    Math.min(1, dt * 12);
+
+  if (jumping) {
+    player.position.y += velocityY * dt;
+    velocityY -= 29 * dt;
+
+    if (player.position.y <= 0) {
+      player.position.y = 0;
+      velocityY = 0;
+      jumping = false;
+
+      updateCharacterAnimation();
+    }
+  }
+
+  if (sliding) {
+    slideTimer -= dt;
+
+    if (slideTimer <= 0) {
+      sliding = false;
+      playerModel.scale.copy(baseScale);
+
+      updateCharacterAnimation();
+    }
+  }
+
+  if (
+    playerModel.userData.isFallback &&
+    playerModel.userData.legs &&
+    !jumping &&
+    !sliding &&
+    running
+  ) {
+    const t = clock.elapsedTime * 13;
+
+    playerModel.userData.legs[0].rotation.x =
+      Math.sin(t) * 0.85;
+
+    playerModel.userData.legs[1].rotation.x =
+      Math.sin(t + Math.PI) * 0.85;
+
+    playerModel.userData.arms[0].rotation.x =
+      Math.sin(t + Math.PI) * 0.7;
+
+    playerModel.userData.arms[1].rotation.x =
+      Math.sin(t) * 0.7;
+  }
+
+  camera.position.x +=
+    (player.position.x * 0.25 - camera.position.x) *
+    Math.min(1, dt * 4);
+}
+
+/* WORLD UPDATE */
+
+function updateScenery(movement) {
+  for (const item of scenery) {
+    item.position.z += movement;
+
+    if (item.position.z > 35) {
+      item.position.z -= CONFIG.sceneryRecycle;
+    }
+  }
+}
+
+function updateObstacles(movement, dt) {
+  for (let i = obstacles.length - 1; i >= 0; i--) {
+    const item = obstacles[i];
+
+    item.mesh.position.z += movement;
+
+    const close =
+      Math.abs(item.mesh.position.z - CONFIG.playerZ) < 1.15 &&
+      Math.abs(item.mesh.position.x - player.position.x) < 1.15;
+
+    if (close) {
+      const safeJump = jumping && item.type !== 'wall';
+      const safeSlide = sliding && item.type === 'wall';
+
+      if (!safeJump && !safeSlide) {
+        if (shield > 0) {
+          shield = 0;
+          removeObject(item.mesh);
+          obstacles.splice(i, 1);
+          continue;
+        }
+
+        endGame();
+        return;
+      }
+    }
+
+    if (item.mesh.position.z > 20) {
+      removeObject(item.mesh);
+      obstacles.splice(i, 1);
+    }
+  }
+
+  for (let i = coinObjects.length - 1; i >= 0; i--) {
+    const coin = coinObjects[i];
+
+    coin.position.z += movement;
+    coin.rotation.z += 5 * dt;
+
+    if (
+      Math.abs(coin.position.z - CONFIG.playerZ) < 1.2 &&
+      Math.abs(coin.position.x - player.position.x) < 1.2
+    ) {
+      coins++;
+      score += 10;
+
+      removeObject(coin);
+      coinObjects.splice(i, 1);
+      continue;
+    }
+
+    if (coin.position.z > 20) {
+      removeObject(coin);
+      coinObjects.splice(i, 1);
+    }
+  }
+
+  for (let i = powerups.length - 1; i >= 0; i--) {
+    const item = powerups[i];
+
+    item.position.z += movement;
+    item.rotation.y += 3 * dt;
+
+    if (
+      Math.abs(item.position.z - CONFIG.playerZ) < 1.2 &&
+      Math.abs(item.position.x - player.position.x) < 1.2
+    ) {
+      shield = 8;
+
+      removeObject(item);
+      powerups.splice(i, 1);
+      continue;
+    }
+
+    if (item.position.z > 20) {
+      removeObject(item);
+      powerups.splice(i, 1);
+    }
+  }
+}
+
+/* HUD */
+
+function updateHUD() {
+  if (ui.distance) {
+    ui.distance.textContent = Math.floor(distance);
+  }
+
+  if (ui.coins) {
+    ui.coins.textContent = coins;
+  }
+
+  if (ui.speed) {
+    ui.speed.textContent = Math.floor(speed);
+  }
+
+  if (ui.score) {
+    ui.score.textContent = Math.floor(score);
+  }
+}
+
+/* GAME STATE */
+
+function endGame() {
+  running = false;
+  gameOver = true;
+
+  updateCharacterAnimation();
+
+  if (ui.menu) {
+    ui.menu.style.display = 'flex';
+
+    const title = ui.menu.querySelector('h1');
+
+    if (title) {
+      title.textContent = 'GAME OVER';
+    }
+  }
+
+  if (ui.start) {
+    ui.start.textContent = 'PLAY AGAIN';
+  }
+
+  if (ui.hud) {
+    ui.hud.style.display = 'none';
+  }
+}
+
+function resetGame() {
+  for (const item of obstacles) {
+    removeObject(item.mesh);
+  }
+
+  for (const item of coinObjects) {
+    removeObject(item);
+  }
+
+  for (const item of powerups) {
+    removeObject(item);
+  }
+
+  obstacles.length = 0;
+  coinObjects.length = 0;
+  powerups.length = 0;
+
+  lane = 1;
+  targetX = 0;
+
+  player.position.set(0, 0, CONFIG.playerZ);
+
+  playerModel.scale.copy(baseScale);
+
+  speed = CONFIG.baseSpeed;
+  distance = 0;
+  coins = 0;
+  score = 0;
+  shield = 0;
+  spawnTimer = 0;
+
+  jumping = false;
+  sliding = false;
+  velocityY = 0;
+  slideTimer = 0;
+
+  gameOver = false;
+  running = true;
+
+  if (ui.menu) {
+    ui.menu.style.display = 'none';
+  }
+
+  if (ui.hud) {
+    ui.hud.style.display = 'block';
+  }
+
+  updateCharacterAnimation();
+  updateHUD();
+}
+
+/* INPUT EVENTS */
+
+function setupControls() {
+  window.addEventListener('keydown', event => {
+    if (event.key === 'ArrowLeft' || event.key === 'a') {
+      moveLeft();
+    }
+
+    if (event.key === 'ArrowRight' || event.key === 'd') {
+      moveRight();
+    }
+
+    if (
+      event.key === 'ArrowUp' ||
+      event.key === 'w' ||
+      event.key === ' '
+    ) {
+      event.preventDefault();
+      jump();
+    }
+
+    if (event.key === 'ArrowDown' || event.key === 's') {
+      slide();
+    }
+  });
+
+  let startX = 0;
+  let startY = 0;
+
+  renderer.domElement.addEventListener('touchstart', event => {
+    const touch = event.changedTouches[0];
+
+    startX = touch.clientX;
+    startY = touch.clientY;
+  }, { passive: true });
+
+  renderer.domElement.addEventListener('touchend', event => {
+    const touch = event.changedTouches[0];
+
+    const dx = touch.clientX - startX;
+    const dy = touch.clientY - startY;
+
+    if (Math.max(Math.abs(dx), Math.abs(dy)) < 25) return;
+
+    if (Math.abs(dx) > Math.abs(dy)) {
+      dx > 0 ? moveRight() : moveLeft();
+    } else {
+      dy < 0 ? jump() : slide();
+    }
+  }, { passive: true });
+
+  ui.start?.addEventListener('click', resetGame);
+}
+
+/* RESIZE */
+
+function onResize() {
+  camera.aspect = window.innerWidth / window.innerHeight;
+
+  camera.updateProjectionMatrix();
+
+  renderer.setSize(
+    window.innerWidth,
+    window.innerHeight
+  );
+
+  renderer.setPixelRatio(
+    Math.min(window.devicePixelRatio || 1, 1.7)
+  );
+}
+
+/* GAME LOOP */
+
+function animate() {
+  animationId = requestAnimationFrame(animate);
+
+  const dt = Math.min(clock.getDelta(), 0.04);
+
+  if (mixer) {
+    mixer.update(dt);
+  }
+
+  if (running && !gameOver) {
+    speed = Math.min(
+      CONFIG.maxSpeed,
+      speed + CONFIG.acceleration * dt
+    );
+
+    const movement = speed * dt;
+
+    distance += movement;
+    score += movement;
+
+    if (shield > 0) {
+      shield = Math.max(0, shield - dt);
+    }
+
+    updatePlayer(dt);
+    updateScenery(movement);
+    updateObstacles(movement, dt);
+
+    spawnTimer += dt;
+
+    if (spawnTimer >= 1.5) {
+      spawnTimer = 0;
+      spawnObjects();
+    }
+
+    updateHUD();
+  }
+
+  renderer.render(scene, camera);
+}
+
+/* INITIALIZATION */
+
+function init() {
+  scene = new THREE.Scene();
+
+  scene.background = new THREE.Color(0x91b9c7);
+  scene.fog = new THREE.Fog(0x91b9c7, 35, 180);
+
+  camera = new THREE.PerspectiveCamera(
+    65,
+    window.innerWidth / window.innerHeight,
+    0.1,
+    300
+  );
+
+  camera.position.set(0, 5.3, 12.5);
+  camera.lookAt(0, 1.5, -12);
+
+  renderer = new THREE.WebGLRenderer({
+    antialias: true,
+    powerPreference: 'high-performance'
+  });
+
+  renderer.setSize(
+    window.innerWidth,
+    window.innerHeight
+  );
+
+  renderer.setPixelRatio(
+    Math.min(window.devicePixelRatio || 1, 1.7)
+  );
+
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.15;
+
+  document.body.prepend(renderer.domElement);
+
+  renderer.domElement.style.position = 'fixed';
+  renderer.domElement.style.inset = '0';
+  renderer.domElement.style.zIndex = '0';
+
+  setupMaterials();
+
+  scene.add(
+    new THREE.HemisphereLight(
+      0xc6e8ff,
+      0x28351a,
+      2
+    )
+  );
+
+  const sun = new THREE.DirectionalLight(
+    0xffe5bd,
+    2.6
+  );
+
+  sun.position.set(-30, 60, 25);
+  sun.castShadow = true;
+  sun.shadow.mapSize.set(1024, 1024);
+
+  scene.add(sun);
+
+  player = new THREE.Group();
+
+  player.position.set(
+    0,
+    0,
+    CONFIG.playerZ
+  );
+
+  scene.add(player);
+
+  createWorld();
+
+  clock = new THREE.Clock();
+
+  setupControls();
+  loadCharacter();
+
+  window.addEventListener('resize', onResize);
+
+  if (ui.loading) {
+    ui.loading.style.display = 'none';
+  }
+
+  if (ui.hud) {
+    ui.hud.style.display = 'none';
+  }
+
+  if (ui.menu) {
+    ui.menu.style.display = 'flex';
+  }
+
+  animate();
+}
+
+window.addEventListener('beforeunload', () => {
+  cancelAnimationFrame(animationId);
+});
+
+init();
+
         coinLane,
         -105 - i * 2.5
       );
