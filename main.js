@@ -794,6 +794,350 @@ function init() {
 }
 
 init();
+(220, 0.08);
+}
+
+function handleKey(e) {
+  if (e.key === 'ArrowLeft' || e.key === 'a') moveLeft();
+  if (e.key === 'ArrowRight' || e.key === 'd') moveRight();
+  if (e.key === 'ArrowUp' || e.key === ' ') jump();
+  if (e.key === 'ArrowDown' || e.key === 's') slide();
+}
+
+let touchStartX = 0;
+let touchStartY = 0;
+
+function setupControls() {
+  window.addEventListener('keydown', handleKey);
+
+  renderer.domElement.addEventListener('touchstart', e => {
+    const t = e.changedTouches[0];
+    touchStartX = t.clientX;
+    touchStartY = t.clientY;
+  }, { passive: true });
+
+  renderer.domElement.addEventListener('touchend', e => {
+    const t = e.changedTouches[0];
+    const dx = t.clientX - touchStartX;
+    const dy = t.clientY - touchStartY;
+
+    if (Math.max(Math.abs(dx), Math.abs(dy)) < 25) return;
+
+    if (Math.abs(dx) > Math.abs(dy)) {
+      dx > 0 ? moveRight() : moveLeft();
+    } else {
+      dy < 0 ? jump() : slide();
+    }
+  }, { passive: true });
+
+  window.addEventListener('resize', onResize);
+}
+
+function onResize() {
+  if (!camera || !renderer) return;
+
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.7));
+}
+
+function setupCamera() {
+  camera = new THREE.PerspectiveCamera(
+    62,
+    window.innerWidth / window.innerHeight,
+    0.1,
+    250
+  );
+
+  camera.position.set(0, 5.3, 10.5);
+  camera.lookAt(0, 1.3, -7);
+}
+
+function setupAudio() {
+  const button = document.createElement('button');
+  button.id = 'sound-toggle';
+  button.textContent = '🔊 SOUND ON';
+
+  Object.assign(button.style, {
+    position: 'fixed',
+    zIndex: '30',
+    right: '12px',
+    bottom: '55px',
+    padding: '11px 14px',
+    borderRadius: '12px',
+    border: '1px solid #8cff62',
+    background: '#082416dd',
+    color: 'white',
+    fontWeight: 'bold'
+  });
+
+  document.body.appendChild(button);
+
+  button.addEventListener('click', () => {
+    soundOn = !soundOn;
+    button.textContent = soundOn ? '🔊 SOUND ON' : '🔇 SOUND OFF';
+  });
+}
+
+function playSound(frequency = 400, duration = 0.1) {
+  if (!soundOn) return;
+
+  try {
+    audioContext ||= new (
+      window.AudioContext || window.webkitAudioContext
+    )();
+
+    if (audioContext.state === 'suspended') {
+      audioContext.resume();
+    }
+
+    const oscillator = audioContext.createOscillator();
+    const gain = audioContext.createGain();
+
+    oscillator.frequency.value = frequency;
+    oscillator.type = 'sine';
+
+    gain.gain.setValueAtTime(0.08, audioContext.currentTime);
+    gain.gain.exponentialRampToValueAtTime(
+      0.001,
+      audioContext.currentTime + duration
+    );
+
+    oscillator.connect(gain);
+    gain.connect(audioContext.destination);
+
+    oscillator.start();
+    oscillator.stop(audioContext.currentTime + duration);
+  } catch (e) {
+    console.warn('Audio unavailable', e);
+  }
+}
+
+function updatePlayer(dt) {
+  player.position.x += (targetX - player.position.x) *
+    Math.min(1, dt * 12);
+
+  if (jumping) {
+    velocityY -= 24 * dt;
+    player.position.y += velocityY * dt;
+
+    if (player.position.y <= 0) {
+      player.position.y = 0;
+      velocityY = 0;
+      jumping = false;
+    }
+  }
+
+  if (sliding) {
+    slideTimer -= dt;
+
+    if (slideTimer <= 0) {
+      sliding = false;
+    }
+  }
+
+  if (playerModel && playerModel.userData.legs) {
+    const swing = Math.sin(clock.elapsedTime * 13) * 0.7;
+
+    playerModel.userData.legs[0].rotation.x = swing;
+    playerModel.userData.legs[1].rotation.x = -swing;
+    playerModel.userData.arms[0].rotation.x = -swing;
+    playerModel.userData.arms[1].rotation.x = swing;
+  }
+
+  if (playerModel && playerModel !== player) {
+    playerModel.rotation.x = sliding ? -0.55 : 0;
+    playerModel.scale.y = sliding ? 0.65 : 1;
+  }
+
+  if (mixer) mixer.update(dt);
+}
+
+function updateObjects(dt) {
+  const movement = gameSpeed * dt;
+
+  for (let i = obstacles.length - 1; i >= 0; i--) {
+    const item = obstacles[i];
+    item.mesh.position.z += movement;
+
+    if (!item.passed && item.mesh.position.z > playerZ - 0.7) {
+      item.passed = true;
+
+      const sameLane = Math.abs(player.position.x -
+        item.lane * laneWidth) < 1.2;
+
+      if (sameLane) {
+        const safeJump = jumping && player.position.y > 0.75;
+        const safeSlide = sliding && item.type === 'wall';
+
+        if (!safeJump && !safeSlide) {
+          endGame();
+        }
+      }
+    }
+
+    if (item.mesh.position.z > 15) {
+      scene.remove(item.mesh);
+      obstacles.splice(i, 1);
+    }
+  }
+
+  for (let i = coinItems.length - 1; i >= 0; i--) {
+    const coin = coinItems[i];
+
+    coin.position.z += movement;
+    coin.rotation.y += dt * 4;
+    coin.position.y = 1.15 + Math.sin(clock.elapsedTime * 4 + i) * 0.12;
+
+    const close = Math.abs(coin.position.z - playerZ) < 1.1;
+    const sameLane = Math.abs(coin.position.x - player.position.x) < 1.1;
+
+    if (close && sameLane) {
+      coins++;
+      score += 10;
+      playSound(850, 0.08);
+      scene.remove(coin);
+      coinItems.splice(i, 1);
+      continue;
+    }
+
+    if (coin.position.z > 15) {
+      scene.remove(coin);
+      coinItems.splice(i, 1);
+    }
+  }
+
+  for (const obj of scenery) {
+    obj.position.z += movement;
+
+    if (obj.position.z > 25) {
+      obj.position.z -= 220;
+    }
+  }
+}
+
+function updateUI() {
+  if (ui.distance) ui.distance.textContent = Math.floor(distance);
+  if (ui.coins) ui.coins.textContent = coins;
+  if (ui.speed) ui.speed.textContent = Math.floor(gameSpeed);
+  if (ui.score) ui.score.textContent = score + Math.floor(distance);
+}
+
+function endGame() {
+  if (!running) return;
+
+  running = false;
+  gameOver = true;
+
+  playSound(110, 0.3);
+
+  ui.menu.style.display = 'flex';
+  ui.hud.style.display = 'none';
+
+  const panel = ui.menu.querySelector('.menu-panel');
+
+  if (panel) {
+    panel.querySelector('h1').textContent = 'GAME OVER';
+    panel.querySelector('.subtitle').textContent =
+      'YOUR SCORE: ' + (score + Math.floor(distance));
+
+    ui.start.textContent = 'PLAY AGAIN';
+  }
+}
+
+function clearObjects() {
+  for (const item of obstacles) scene.remove(item.mesh);
+  for (const item of coinItems) scene.remove(item);
+
+  obstacles.length = 0;
+  coinItems.length = 0;
+}
+
+function resetGame() {
+  distance = 0;
+  coins = 0;
+  score = 0;
+  gameSpeed = 19;
+  lane = 0;
+  targetX = 0;
+  jumping = false;
+  sliding = false;
+  velocityY = 0;
+  spawnTimer = 0;
+
+  player.position.set(0, 0, playerZ);
+  clearObjects();
+
+  updateUI();
+}
+
+function startGame() {
+  resetGame();
+
+  running = true;
+  gameOver = false;
+
+  ui.menu.style.display = 'none';
+  ui.hud.style.display = 'block';
+  ui.error.style.display = 'none';
+
+  if (audioContext && audioContext.state === 'suspended') {
+    audioContext.resume();
+  }
+}
+
+function animate() {
+  animationId = requestAnimationFrame(animate);
+
+  const dt = Math.min(clock.getDelta(), 0.04);
+
+  if (running) {
+    distance += gameSpeed * dt * 0.35;
+    gameSpeed = Math.min(38, 19 + distance * 0.012);
+
+    spawnTimer -= dt;
+
+    if (spawnTimer <= 0) {
+      spawnObjects();
+      spawnTimer = Math.max(0.85, 1.5 - distance * 0.0008);
+    }
+
+    updatePlayer(dt);
+    updateObjects(dt);
+    updateUI();
+  }
+
+  renderer.render(scene, camera);
+}
+
+function init() {
+  try {
+    scene = new THREE.Scene();
+    clock = new THREE.Clock();
+
+    setupRenderer();
+    setupCamera();
+    createLights();
+    createWorld();
+    createPlayer();
+    setupControls();
+    setupAudio();
+
+    ui.start.addEventListener('click', startGame);
+
+    ui.loading.style.display = 'none';
+    ui.menu.style.display = 'flex';
+    ui.hud.style.display = 'none';
+
+    animate();
+  } catch (error) {
+    console.error(error);
+    showError(error.message || 'Game could not start.');
+  }
+}
+
+init();
 (!mixer || !characterLoaded) return;
 
   let next = actions[type];
