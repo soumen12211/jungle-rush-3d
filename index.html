@@ -4,15 +4,11 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-
   <meta name="theme-color" content="#102b19">
   <meta name="description" content="JUNGLE RUSH 3D - Ultimate Jungle Endless Runner">
-
   <title>JUNGLE RUSH 3D</title>
-
   <link rel="stylesheet" href="./style.css">
 </head>
-
 <body>
 
   <!-- Loading Screen -->
@@ -21,7 +17,6 @@
       <div class="loading-logo">🌴</div>
       <h1>JUNGLE RUSH 3D</h1>
       <p>Loading Jungle Adventure...</p>
-
       <div class="progress-container">
         <div id="progress-bar" class="progress-bar"></div>
       </div>
@@ -30,9 +25,7 @@
 
   <!-- Game HUD -->
   <div id="hud" class="hud">
-
     <div class="hud-top">
-
       <div class="hud-box">
         <span class="hud-label">DISTANCE</span>
         <strong id="distance">0</strong>
@@ -51,6 +44,7 @@
         <small>KM/H</small>
       </div>
 
+      <button id="pause-button" class="pause-button" aria-label="Pause game">Ⅱ</button>
     </div>
 
     <div class="score-container">
@@ -61,20 +55,14 @@
     <div class="control-hint">
       SWIPE TO MOVE • UP TO JUMP • DOWN TO SLIDE
     </div>
-
   </div>
 
   <!-- Main Menu -->
   <div id="menu" class="menu-screen">
-
     <div class="menu-panel">
-
       <div class="menu-icon">🌴</div>
-
       <h1>JUNGLE RUSH 3D</h1>
-
       <p class="subtitle">THE ULTIMATE JUNGLE RUNNER</p>
-
       <div class="menu-divider"></div>
 
       <div class="menu-info">
@@ -82,12 +70,10 @@
           <span>🏃</span>
           <p>ENDLESS RUN</p>
         </div>
-
         <div>
           <span>🪙</span>
           <p>COLLECT COINS</p>
         </div>
-
         <div>
           <span>🌿</span>
           <p>JUNGLE WORLD</p>
@@ -102,9 +88,55 @@
         SWIPE LEFT / RIGHT TO MOVE<br>
         SWIPE UP TO JUMP • DOWN TO SLIDE
       </p>
-
     </div>
+  </div>
 
+  <!-- Pause Screen -->
+  <div id="pause-screen" class="menu-screen" style="display:none;">
+    <div class="menu-panel">
+      <div class="menu-icon">⏸️</div>
+      <h1>GAME PAUSED</h1>
+      <p class="subtitle">TAKE A SHORT BREAK</p>
+      <div class="menu-divider"></div>
+      <button id="resume-button" class="start-button">
+        RESUME GAME
+      </button>
+      <button id="pause-restart-button" class="start-button secondary-button">
+        RESTART
+      </button>
+    </div>
+  </div>
+
+  <!-- Game Over Screen -->
+  <div id="game-over-screen" class="menu-screen" style="display:none;">
+    <div class="menu-panel">
+      <div class="menu-icon">💥</div>
+      <h1>GAME OVER</h1>
+      <p class="subtitle">YOUR JUNGLE RUN HAS ENDED</p>
+      <div class="menu-divider"></div>
+
+      <div class="menu-info">
+        <div>
+          <span>🏁</span>
+          <p>DISTANCE</p>
+          <strong id="final-distance">0</strong>
+        </div>
+        <div>
+          <span>🪙</span>
+          <p>COINS</p>
+          <strong id="final-coins">0</strong>
+        </div>
+        <div>
+          <span>⭐</span>
+          <p>SCORE</p>
+          <strong id="final-score">0</strong>
+        </div>
+      </div>
+
+      <button id="restart-button" class="start-button">
+        RUN AGAIN
+      </button>
+    </div>
   </div>
 
   <!-- Error Screen -->
@@ -115,8 +147,6 @@
     </div>
   </div>
 
-  <!-- Three.js Game -->
   <script type="module" src="./main.js"></script>
-
 </body>
 </html>
