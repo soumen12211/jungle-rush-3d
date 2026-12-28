@@ -1,7 +1,7 @@
 
 {
   "name": "jungle-rush-3d",
-  "version": "0.2.0",
+  "version": "1.0.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -16,6 +16,6 @@
   },
   "devDependencies": {
     "@capacitor/cli": "^7.4.3",
-    "vite": "^6.4.1"
+    "vite": "^6.4.6"
   }
 }
